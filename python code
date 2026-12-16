@@ -1,0 +1,58 @@
+version: 2
+
+sources:
+  - name: raw
+    database: DBT_MERGE_DB
+    schema: RAW
+    tables:
+      - name: orders
+
+
+
+
+version: 2
+
+sources:
+  - name: raw
+    database: DBT_MERGE_DB
+    schema: RAW
+    tables:
+      - name: orders
+
+This configuration allows dbt to identify and reference the Snowflake source table.
+
+Incremental Model Implementation
+
+File: models/marts/fct_orders.sql
+
+{{
+    config(
+        materialized='incremental',
+        incremental_strategy='merge',
+        unique_key='order_id'
+    )
+}}
+
+SELECT
+    ORDER_ID,
+    CUSTOMER_ID,
+    ORDER_STATUS,
+    ORDER_AMOUNT,
+    UPDATED_AT
+
+FROM {{ source('raw', 'orders') }}
+
+{% if is_incremental() %}
+
+WHERE UPDATED_AT >= DATEADD(
+    DAY,
+    -1,
+    (SELECT MAX(UPDATED_AT) FROM {{ this }})
+)
+
+{% endif %}
+
+QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY ORDER_ID
+    ORDER BY UPDATED_AT DESC
+) = 1
